@@ -53,7 +53,7 @@ function doPost(e){
 }
 
 function createMember_(body){
-  if(!adminAuthorized_(body.adminKey))return json_({ok:false,error:'admin_unauthorized'});
+  const admin=adminFromBody_(body);if(!admin)return json_({ok:false,error:'admin_unauthorized'});
   const name=String(body.name||'').trim(),email=String(body.email||'').trim().toLowerCase();
   if(!name||!email)return json_({ok:false,error:'name_email_required'});
   if(read_('Members').some(x=>String(x.email).toLowerCase()===email&&x.status!=='withdrawn'))return json_({ok:false,error:'email_exists'});
@@ -61,17 +61,17 @@ function createMember_(body){
   const row={memberId,name,email,role:body.role==='admin'?'admin':'member',status:'active',fairTemperature:50,give90d:0,take30d:0,trustScore:50,companionThisMonth:0,joinedAt:new Date()};
   appendObject_('Members',row);
   const map=memberKeyMap_();map[hash_(memberKey)]=memberId;saveMemberKeyMap_(map);
-  appendAudit_('admin','CREATE_MEMBER','Members',memberId,'',{},safeMember_(row));
+  appendAudit_(admin.memberId||'admin','CREATE_MEMBER','Members',memberId,'',{},safeMember_(row));
   return json_({ok:true,data:{member:safeMember_(row),memberKey}});
 }
 
 function revokeMember_(body){
-  if(!adminAuthorized_(body.adminKey))return json_({ok:false,error:'admin_unauthorized'});
+  const admin=adminFromBody_(body);if(!admin)return json_({ok:false,error:'admin_unauthorized'});
   const sheet=BOOK.getSheetByName('Members'),values=sheet.getDataRange().getValues(),h=headerMap_(values[0]||[]);let found=false;
   for(let i=1;i<values.length;i++)if(String(values[i][h.memberId])===String(body.memberId)){sheet.getRange(i+1,h.status+1).setValue('suspended');found=true;break}
   if(!found)return json_({ok:false,error:'member_not_found'});
   const map=memberKeyMap_();Object.keys(map).forEach(k=>{if(map[k]===body.memberId)delete map[k]});saveMemberKeyMap_(map);
-  appendAudit_('admin','REVOKE_MEMBER','Members',body.memberId,String(body.reason||''),{},{});
+  appendAudit_(admin.memberId||'admin','REVOKE_MEMBER','Members',body.memberId,String(body.reason||''),{},{});
   return json_({ok:true});
 }
 
@@ -92,13 +92,14 @@ function createRequest_(body,member){
   return json_({ok:true,data:row});
 }
 
-function testDiscord_(body){if(!adminAuthorized_(body.adminKey))return json_({ok:false,error:'admin_unauthorized'});sendDiscord_('연결 테스트','캐치볼 디스코드 알림이 정상 연결됐습니다.');return json_({ok:true})}
+function testDiscord_(body){if(!adminFromBody_(body))return json_({ok:false,error:'admin_unauthorized'});sendDiscord_('연결 테스트','캐치볼 디스코드 알림이 정상 연결됐습니다.');return json_({ok:true})}
 function setupSheets_(){Object.keys(TABLES).forEach(n=>{const s=BOOK.getSheetByName(n)||BOOK.insertSheet(n);if(s.getLastRow()===0)s.appendRow(TABLES[n]);s.setFrozenRows(1)});BOOK.setSpreadsheetTimeZone('Asia/Seoul')}
 function read_(name){const v=BOOK.getSheetByName(name).getDataRange().getDisplayValues(),h=v.shift()||TABLES[name];return v.filter(r=>r.some(Boolean)).map(r=>Object.fromEntries(h.map((x,i)=>[x,r[i]])))}
 function appendObject_(name,obj){BOOK.getSheetByName(name).appendRow(TABLES[name].map(k=>obj[k]===undefined?'':obj[k]))}
 function headerMap_(row){return Object.fromEntries(row.map((v,i)=>[String(v),i]))}
 function safeMember_(m){return {memberId:m.memberId,name:m.name,role:m.role,status:m.status,fairTemperature:Number(m.fairTemperature||50),give90d:Number(m.give90d||0),take30d:Number(m.take30d||0),trustScore:Number(m.trustScore||50),companionThisMonth:Number(m.companionThisMonth||0)}}
 function adminAuthorized_(key){return !!key&&String(key)===PropertiesService.getScriptProperties().getProperty('ADMIN_KEY')}
+function adminFromBody_(body){const member=memberFromKey_(body.memberKey);if(member&&member.role==='admin')return member;return adminAuthorized_(body.adminKey)?{memberId:'admin'}:null}
 function memberFromKey_(key){if(!key)return null;const memberId=memberKeyMap_()[hash_(String(key))];if(!memberId)return null;return read_('Members').find(x=>x.memberId===memberId&&x.status==='active')||null}
 function memberKeyMap_(){try{return JSON.parse(PropertiesService.getScriptProperties().getProperty('MEMBER_KEY_MAP')||'{}')}catch(_){return {}}}
 function saveMemberKeyMap_(map){PropertiesService.getScriptProperties().setProperty('MEMBER_KEY_MAP',JSON.stringify(map))}
