@@ -15,6 +15,15 @@
 
 `Members`, `Tickets`, `Requests`, `Transactions`, `AuditLog`, `Notifications` 탭을 사용합니다. `google-apps-script/Code.gs`를 개인 구글시트에 연결된 Apps Script로 배포한 뒤, 프런트엔드의 API 주소를 해당 웹앱 URL로 설정하면 됩니다.
 
+## 회원 인증
+
+- 회원마다 `CB-XXXX-XXXX-XXXX-XXXX` 형식의 개인 인증키를 발급합니다.
+- 인증키 원문은 발급 직후 한 번만 표시하며, Apps Script 속성에는 SHA-256 확인값만 저장합니다.
+- `Members`의 `status`가 `active`인 회원만 로그인할 수 있습니다.
+- 회원 정지 시 해당 회원의 확인값만 폐기하므로 다른 회원의 키는 바꿀 필요가 없습니다.
+- 관리자 키와 회원 인증키는 GitHub 저장소에 커밋하지 않습니다.
+- 회원 API는 티켓과 본인 신청 정보만 제공하며 이메일, 감사 기록, 알림 기록은 노출하지 않습니다.
+
 ## 알림 채널
 
 기본안은 **디스코드 웹훅 자동 알림**입니다. 디스코드 서버에 `#티켓-알림` 채널을 만들고 채널 설정에서 웹훅을 만든 뒤, Apps Script의 스크립트 속성 `DISCORD_WEBHOOK_URL`에 주소를 저장합니다. 새 티켓, 선양도 시작·종료, 배정 완료 이벤트를 보기 좋은 카드로 자동 전송합니다.
